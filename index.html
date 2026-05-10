@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no"/>
+<meta name="theme-color" content="#ffffff"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="default"/>
+<meta name="apple-mobile-web-app-title" content="GrindLingua"/>
+<link rel="manifest" href="manifest.json"/>
+<link rel="apple-touch-icon" href="logo.svg"/>
+<title>GrindLingua</title>
+<style>
+  /* === RESET & BASE === */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #ffffff;
+    --ink: #0a0a0a;
+    --ink2: #2a2a2a;
+    --ink3: #555555;
+    --accent: #1a1aff;
+    --accent-dim: rgba(26,26,255,0.08);
+    --success: #00a878;
+    --warn: #ff6b2b;
+    --radius: 20px;
+    --font-main: 'OpenDyslexic', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  }
+
+  /* OpenDyslexic via CDN fallback */
+  @import url('https://fonts.cdnfonts.com/css/opendyslexic');
+
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-main);
+    touch-action: manipulation;
+    overflow: hidden;
+  }
+
+  /* === LAYOUT === */
+  #app {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    height: 100dvh;
+    max-width: 700px;
+    margin: 0 auto;
+    padding: env(safe-area-inset-top, 0) 0 env(safe-area-inset-bottom, 0);
+    position: relative;
+  }
+
+  /* === HEADER BAR === */
+  #header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px 10px;
+    border-bottom: 1.5px solid #f0f0f0;
+    flex-shrink: 0;
+    gap: 10px;
+  }
+
+  #lang-selector {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .lang-btn {
+    background: transparent;
+    border: 1.5px solid #ddd;
+    border-radius: 10px;
+    padding: 5px 11px;
+    font-family: var(--font-main);
+    font-size: 13px;
+    color: var(--ink3);
+    cursor: pointer;
+    transition: all 0.15s ease;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .lang-btn.active {
+    background: var(--ink);
+    color: var(--bg);
+    border-color: var(--ink);
+  }
+  .lang-btn:hover { opacity: 0.75; }
+
+  #mode-toggle {
+    background: transparent;
+    border: 1.5px solid #ddd;
+    border-radius: 10px;
+    padding: 5px 13px;
+    font-family: var(--font-main);
+    font-size: 13px;
+    color: var(--ink3);
+    cursor: pointer;
+    white-space: nowrap;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: all 0.15s ease;
+  }
+  #mode-toggle:hover { opacity: 0.75; }
+
+  /* === MAIN CARD === */
+  #main-card {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 28px 24px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    position: relative;
+  }
+
+  /* Progress dots */
+  #progress-dots {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 28px;
+  }
+  .dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: #e0e0e0;
+    transition: background 0.3s;
+  }
+  .dot.done { background: var(--ink); }
+  .dot.current { background: var(--accent); transform: scale(1.3); }
+
+  /* Phrase number */
+  #phrase-counter {
+    font-size: 12px;
+    color: var(--ink3);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 20px;
+    font-weight: 600;
+  }
+
+  /* Target sentence */
+  #phrase-target {
+    font-size: clamp(24px, 6vw, 42px);
+    font-weight: 700;
+    color: var(--ink);
+    text-align: center;
+    line-height: 1.35;
+    margin-bottom: 20px;
+    letter-spacing: -0.01em;
+    transition: opacity 0.3s;
+  }
+
+  /* Phonetic */
+  #phrase-phonetic {
+    font-size: clamp(17px, 4vw, 26px);
+    color: var(--accent);
+    text-align: center;
+    font-style: italic;
+    line-height: 1.4;
+    margin-bottom: 20px;
+    transition: opacity 0.3s;
+  }
+
+  /* Translation */
+  #phrase-translation {
+    font-size: clamp(15px, 3.5vw, 22px);
+    color: var(--ink3);
+    text-align: center;
+    line-height: 1.4;
+    transition: opacity 0.3s;
+  }
+
+  /* === STATUS ZONE === */
+  #status-zone {
+    flex-shrink: 0;
+    padding: 16px 24px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    border-top: 1.5px solid #f0f0f0;
+  }
+
+  /* MIC INDICATOR */
+  #mic-ring {
+    width: 72px; height: 72px;
+    border-radius: 50%;
+    background: var(--bg);
+    border: 2.5px solid #e0e0e0;
+    display: flex; align-items: center; justify-content: center;
+    position: relative;
+    transition: border-color 0.2s;
+    cursor: pointer;
+  }
+  #mic-ring.listening {
+    border-color: var(--accent);
+    animation: pulse-ring 1.5s ease-in-out infinite;
+  }
+  #mic-ring.success { border-color: var(--success); }
+  #mic-ring.speaking { border-color: var(--warn); }
+
+  @keyframes pulse-ring {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(26,26,255,0.2); }
+    50% { box-shadow: 0 0 0 12px rgba(26,26,255,0); }
+  }
+
+  #mic-icon {
+    font-size: 30px;
+    line-height: 1;
+    transition: transform 0.2s;
+  }
+  #mic-ring.listening #mic-icon { transform: scale(1.1); }
+
+  /* Transcript live */
+  #live-transcript {
+    min-height: 24px;
+    font-size: 15px;
+    color: var(--ink3);
+    text-align: center;
+    font-style: italic;
+    padding: 0 20px;
+    transition: color 0.2s;
+  }
+  #live-transcript.ok { color: var(--success); font-style: normal; font-weight: 600; }
+  #live-transcript.warn { color: var(--warn); font-style: normal; }
+
+  /* Status message */
+  #status-msg {
+    font-size: 13px;
+    color: #aaa;
+    text-align: center;
+    letter-spacing: 0.05em;
+  }
+
+  /* Tap hint */
+  #tap-hint {
+    font-size: 13px;
+    color: #ccc;
+    text-align: center;
+  }
+
+  /* === ANIMATIONS === */
+  .fade-in { animation: fadeIn 0.35s ease both; }
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .flash-ok { animation: flashOk 0.5s ease; }
+  @keyframes flashOk {
+    0% { background: rgba(0,168,120,0.12); }
+    100% { background: transparent; }
+  }
+
+  /* === OVERLAY (mode souffleur) === */
+  #souffleur-overlay {
+    display: none;
+    position: absolute;
+    inset: 0;
+    background: rgba(255,255,255,0.97);
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 16px;
+    text-align: center;
+    padding: 32px;
+    z-index: 10;
+  }
+  #souffleur-overlay.active { display: flex; }
+  #souffleur-text {
+    font-size: clamp(22px, 5.5vw, 38px);
+    font-weight: 700;
+    color: var(--accent);
+    line-height: 1.3;
+  }
+  #souffleur-sub { font-size: 18px; color: var(--ink3); }
+  #souffleur-overlay .countdown {
+    font-size: 48px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  /* === NO-SUPPORT NOTICE === */
+  #no-support {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: #fff;
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 20px;
+    padding: 32px;
+    text-align: center;
+  }
+  #no-support.show { display: flex; }
+  #no-support h2 { font-size: 22px; }
+  #no-support p { color: var(--ink3); line-height: 1.6; }
+</style>
+</head>
+<body>
+
+<div id="app">
+  <!-- HEADER -->
+  <div id="header">
+    <div id="lang-selector">
+      <button class="lang-btn active" data-lang="fr">FR</button>
+      <button class="lang-btn" data-lang="en">EN</button>
+      <button class="lang-btn" data-lang="es">ES</button>
+      <button class="lang-btn" data-lang="ar">عر</button>
+      <button class="lang-btn" data-lang="ro">RO</button>
+      <button class="lang-btn" data-lang="pl">PL</button>
+    </div>
+    <button id="mode-toggle">⟳ Boucle</button>
+  </div>
+
+  <!-- MAIN CARD (tap to advance manually) -->
+  <div id="main-card">
+    <!-- Progress dots -->
+    <div id="progress-dots"></div>
+
+    <div id="phrase-counter">phrase 1 / 10</div>
+    <div id="phrase-target" class="fade-in">—</div>
+    <div id="phrase-phonetic" class="fade-in">—</div>
+    <div id="phrase-translation" class="fade-in">—</div>
+
+    <!-- Souffleur overlay -->
+    <div id="souffleur-overlay">
+      <div id="souffleur-sub">À vous dans…</div>
+      <div class="countdown" id="souffleur-countdown">3</div>
+      <div id="souffleur-text"></div>
+    </div>
+  </div>
+
+  <!-- STATUS ZONE -->
+  <div id="status-zone">
+    <div id="mic-ring">
+      <div id="mic-icon">🎤</div>
+    </div>
+    <div id="live-transcript">En attente…</div>
+    <div id="status-msg">Touchez l'écran pour avancer manuellement</div>
+    <div id="tap-hint">↑ ou dites la phrase</div>
+  </div>
+</div>
+
+<!-- No support fallback -->
+<div id="no-support">
+  <h2>🔇 Navigateur non compatible</h2>
+  <p>Cette app nécessite la <strong>Web Speech API</strong>.<br>
+  Utilisez Chrome, Edge ou Safari (iOS 14.5+).</p>
+</div>
+
+<script>
+/* =========================================================
+   DATA — Dialogues de salutations
+   ========================================================= */
+const DIALOGUES = {
+  fr: [
+    { t: "Bonjour, comment allez-vous ?",     ph: "Bon-jour, ko-man ta-ley-vou ?",         tr: "Hello, how are you?" },
+    { t: "Je vais très bien, merci.",           ph: "Jeu vey trè-byèn, mèr-si.",             tr: "I'm very well, thank you." },
+    { t: "Enchanté de vous rencontrer.",        ph: "An-chan-tey deu vou ran-kon-trey.",      tr: "Pleased to meet you." },
+    { t: "Comment vous appelez-vous ?",         ph: "Ko-man vou za-play-vou ?",              tr: "What is your name?" },
+    { t: "Je m'appelle Marie.",                 ph: "Jeu ma-pèl Ma-ri.",                     tr: "My name is Marie." },
+    { t: "D'où venez-vous ?",                   ph: "Dou veu-ney-vou ?",                     tr: "Where are you from?" },
+    { t: "Je viens de France.",                 ph: "Jeu vyèn deu Frans.",                   tr: "I'm from France." },
+    { t: "Parlez-vous anglais ?",               ph: "Par-ley-vou an-glè ?",                  tr: "Do you speak English?" },
+    { t: "Un peu seulement.",                   ph: "Un peu seul-man.",                      tr: "Only a little." },
+    { t: "Au revoir et bonne journée !",        ph: "O ruh-vwar ey bon jour-ney !",          tr: "Goodbye and have a great day!" },
+  ],
+  en: [
+    { t: "Hello, how are you?",                ph: "Hè-lo, ha-ou ar iou ?",                 tr: "Bonjour, comment allez-vous ?" },
+    { t: "I'm doing well, thank you.",          ph: "Aïm dou-ïng wèl, thènk iou.",          tr: "Je vais bien, merci." },
+    { t: "Nice to meet you.",                   ph: "Naïs tou mît iou.",                     tr: "Enchanté de vous rencontrer." },
+    { t: "What's your name?",                   ph: "Wots ior nèïm ?",                       tr: "Comment vous appelez-vous ?" },
+    { t: "My name is John.",                    ph: "Maï nèïm iz Djon.",                     tr: "Je m'appelle John." },
+    { t: "Where are you from?",                 ph: "Wèr ar iou from ?",                     tr: "D'où venez-vous ?" },
+    { t: "I'm from England.",                   ph: "Aïm from Ing-land.",                    tr: "Je viens d'Angleterre." },
+    { t: "Do you speak French?",                ph: "Dou iou spîk Frènch ?",                tr: "Parlez-vous français ?" },
+    { t: "Just a little bit.",                  ph: "Djeust è lit-tl bit.",                  tr: "Juste un peu." },
+    { t: "Goodbye and take care!",              ph: "Good-baï ènd tèïk kèr !",              tr: "Au revoir et prenez soin de vous !" },
+  ],
+  es: [
+    { t: "¡Hola, cómo estás?",                 ph: "O-la, ko-mo ès-tas ?",                  tr: "Bonjour, comment vas-tu ?" },
+    { t: "Estoy muy bien, gracias.",            ph: "Ès-toy moui byèn, gra-syas.",           tr: "Je vais très bien, merci." },
+    { t: "Mucho gusto en conocerte.",           ph: "Mou-cho gous-to en ko-no-sèr-te.",      tr: "Enchanté de te rencontrer." },
+    { t: "¿Cómo te llamas?",                    ph: "Ko-mo te ya-mas ?",                     tr: "Comment tu t'appelles ?" },
+    { t: "Me llamo Carlos.",                    ph: "Me ya-mo Kar-los.",                     tr: "Je m'appelle Carlos." },
+    { t: "¿De dónde eres?",                     ph: "De don-de è-rès ?",                     tr: "Tu viens d'où ?" },
+    { t: "Soy de España.",                      ph: "Soy de Ès-pa-nia.",                     tr: "Je suis d'Espagne." },
+    { t: "¿Hablas francés?",                    ph: "A-blas fran-sès ?",                     tr: "Tu parles français ?" },
+    { t: "Solo un poquito.",                    ph: "So-lo oun po-ki-to.",                   tr: "Juste un tout petit peu." },
+    { t: "¡Hasta luego y buen día!",            ph: "As-ta lwe-go i bwèn di-a !",           tr: "Au revoir et bonne journée !" },
+  ],
+  ar: [
+    { t: "مرحباً، كيف حالك؟",                  ph: "Mar-ha-ban, kaï-fa ha-louk ?",          tr: "Bonjour, comment vas-tu ?" },
+    { t: "أنا بخير، شكراً.",                   ph: "A-na bi-khaïr, chouk-ran.",             tr: "Je vais bien, merci." },
+    { t: "يسعدني لقاؤك.",                      ph: "You-sa-i-dou-ni li-qa-ouk.",            tr: "Enchanté de te rencontrer." },
+    { t: "ما اسمك؟",                           ph: "Ma is-mouk ?",                          tr: "Quel est ton prénom ?" },
+    { t: "اسمي أحمد.",                          ph: "Is-mi Ah-mad.",                         tr: "Je m'appelle Ahmed." },
+    { t: "من أين أنت؟",                        ph: "Min aï-na ant ?",                       tr: "Tu viens d'où ?" },
+    { t: "أنا من المغرب.",                      ph: "A-na min al-Magh-rib.",                 tr: "Je viens du Maroc." },
+    { t: "هل تتكلم الفرنسية؟",                 ph: "Hal ta-ta-kal-lam al-fa-ran-si-ya ?",   tr: "Tu parles français ?" },
+    { t: "قليلاً فقط.",                         ph: "Qa-li-lan fa-qat.",                     tr: "Un peu seulement." },
+    { t: "مع السلامة وأتمنى لك يوماً سعيداً!", ph: "Ma-a as-sa-la-ma wa ata-man-na la-ka yaw-man sa-i-dan !", tr: "Au revoir et bonne journée !" },
+  ],
+  ro: [
+    { t: "Bună ziua, ce mai faceți?",           ph: "Bou-nè zi-oua, tchè maï fa-tchtsi ?",  tr: "Bonjour, comment allez-vous ?" },
+    { t: "Mă simt bine, mulțumesc.",            ph: "Mè simt bi-ne, moul-tsou-mèsk.",        tr: "Je vais bien, merci." },
+    { t: "Îmi pare bine să vă cunosc.",         ph: "Îm pa-re bi-ne sè vè cou-nosk.",       tr: "Enchanté de vous rencontrer." },
+    { t: "Cum vă numiți?",                      ph: "Koum vè nou-mits ?",                    tr: "Comment vous appelez-vous ?" },
+    { t: "Mă numesc Andrei.",                   ph: "Mè nou-mèsk An-dreï.",                  tr: "Je m'appelle Andrei." },
+    { t: "De unde ești?",                       ph: "De oun-de ech-ti ?",                    tr: "Tu viens d'où ?" },
+    { t: "Sunt din România.",                   ph: "Sount din Ro-mâ-ni-a.",                 tr: "Je viens de Roumanie." },
+    { t: "Vorbiți franceză?",                   ph: "Vor-bits fran-tché-zè ?",               tr: "Parlez-vous français ?" },
+    { t: "Doar puțin.",                         ph: "Do-ar pou-tsîn.",                       tr: "Juste un peu." },
+    { t: "La revedere și o zi bună!",           ph: "La re-ve-de-re chi o zi bou-nè !",     tr: "Au revoir et bonne journée !" },
+  ],
+  pl: [
+    { t: "Dzień dobry, jak się masz?",          ph: "Djègne dob-ri, yak chiè mach ?",       tr: "Bonjour, comment vas-tu ?" },
+    { t: "Mam się dobrze, dziękuję.",           ph: "Mam chiè dob-je, djègne-kou-yè.",      tr: "Je vais bien, merci." },
+    { t: "Miło mi cię poznać.",                 ph: "Mi-wo mi tchè poz-natch.",              tr: "Enchanté de te rencontrer." },
+    { t: "Jak masz na imię?",                   ph: "Yak mach na i-myè ?",                  tr: "Comment tu t'appelles ?" },
+    { t: "Mam na imię Marek.",                  ph: "Mam na i-myè Ma-rèk.",                 tr: "Je m'appelle Marek." },
+    { t: "Skąd jesteś?",                        ph: "Skond yès-tèch ?",                      tr: "Tu viens d'où ?" },
+    { t: "Jestem z Polski.",                    ph: "Yès-tèm z Pol-ski.",                    tr: "Je viens de Pologne." },
+    { t: "Czy mówisz po francusku?",            ph: "Tchi mou-vich po fran-tsous-kou ?",    tr: "Tu parles français ?" },
+    { t: "Tylko trochę.",                       ph: "Til-ko tro-hè.",                        tr: "Un peu seulement." },
+    { t: "Do widzenia i miłego dnia!",          ph: "Do vi-dzè-nia i mi-wè-go dnia !",      tr: "Au revoir et bonne journée !" },
+  ],
+};
+
+/* TTS lang codes */
+const TTS_LANG = { fr:'fr-FR', en:'en-GB', es:'es-ES', ar:'ar-SA', ro:'ro-RO', pl:'pl-PL' };
+
+/* =========================================================
+   STATE
+   ========================================================= */
+let state = {
+  lang: 'fr',
+  phrase: 0,
+  mode: 'loop',   // 'loop' | 'souffleur'
+  listening: false,
+  speaking: false,
+  autoRunning: false,
+};
+
+function saveState() {
+  localStorage.setItem('gl_lang', state.lang);
+  localStorage.setItem('gl_phrase', state.phrase);
+  localStorage.setItem('gl_mode', state.mode);
+}
+function loadState() {
+  state.lang   = localStorage.getItem('gl_lang')   || 'fr';
+  state.phrase = parseInt(localStorage.getItem('gl_phrase') || '0', 10);
+  state.mode   = localStorage.getItem('gl_mode')   || 'loop';
+}
+
+/* =========================================================
+   DOM REFS
+   ========================================================= */
+const $ = id => document.getElementById(id);
+const phraseTarget     = $('phrase-target');
+const phrasePhonetic   = $('phrase-phonetic');
+const phraseTranslation= $('phrase-translation');
+const phraseCounter    = $('phrase-counter');
+const progressDots     = $('progress-dots');
+const micRing          = $('mic-ring');
+const liveTranscript   = $('live-transcript');
+const statusMsg        = $('status-msg');
+const modeToggle       = $('mode-toggle');
+const souffleurOverlay = $('souffleur-overlay');
+const souffleurText    = $('souffleur-text');
+const souffleurCountdown = $('souffleur-countdown');
+const noSupport        = $('no-support');
+const mainCard         = $('main-card');
+
+/* =========================================================
+   SPEECH SYNTHESIS
+   ========================================================= */
+const synth = window.speechSynthesis;
+let ttsVoices = [];
+synth.onvoiceschanged = () => { ttsVoices = synth.getVoices(); };
+setTimeout(() => { ttsVoices = synth.getVoices(); }, 500);
+
+function getBestVoice(lang) {
+  const code = TTS_LANG[lang] || lang;
+  const root  = code.split('-')[0];
+  return ttsVoices.find(v => v.lang === code)
+      || ttsVoices.find(v => v.lang.startsWith(root))
+      || null;
+}
+
+function speak(text, lang, onEnd) {
+  synth.cancel();
+  const utt = new SpeechSynthesisUtterance(text);
+  utt.lang  = TTS_LANG[lang] || 'fr-FR';
+  utt.rate  = 0.88;
+  utt.pitch = 1.0;
+  const v = getBestVoice(lang);
+  if (v) utt.voice = v;
+  utt.onend   = onEnd || (() => {});
+  utt.onerror = onEnd || (() => {});
+  state.speaking = true;
+  micRing.classList.add('speaking');
+  micRing.classList.remove('listening');
+  utt.onend = () => {
+    state.speaking = false;
+    micRing.classList.remove('speaking');
+    if (onEnd) onEnd();
+  };
+  synth.speak(utt);
+}
+
+/* =========================================================
+   SPEECH RECOGNITION
+   ========================================================= */
+const SRConstructor = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (!SRConstructor) {
+  noSupport.classList.add('show');
+}
+
+let recognition = null;
+let recogRestartTimer = null;
+let matchedThisPhrase = false;
+
+function initRecognition() {
+  if (!SRConstructor) return;
+  recognition = new SRConstructor();
+  recognition.continuous     = false;
+  recognition.interimResults = true;
+  recognition.maxAlternatives= 3;
+  recognition.lang = TTS_LANG[state.lang] || 'fr-FR';
+
+  recognition.onstart = () => {
+    state.listening = true;
+    micRing.classList.add('listening');
+    micRing.classList.remove('success');
+    liveTranscript.textContent = '…';
+    liveTranscript.className = '';
+  };
+
+  recognition.onend = () => {
+    state.listening = false;
+    micRing.classList.remove('listening');
+    if (state.autoRunning && !state.speaking && !matchedThisPhrase) {
+      recogRestartTimer = setTimeout(() => startListening(), 300);
+    }
+  };
+
+  recognition.onerror = (e) => {
+    if (e.error === 'no-speech' || e.error === 'aborted') {
+      // expected — auto-restart
+    }
+    state.listening = false;
+    micRing.classList.remove('listening');
+    if (state.autoRunning && !state.speaking && !matchedThisPhrase) {
+      recogRestartTimer = setTimeout(() => startListening(), 500);
+    }
+  };
+
+  recognition.onresult = (e) => {
+    let interim = '', final_ = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      if (e.results[i].isFinal) final_ += e.results[i][0].transcript;
+      else interim += e.results[i][0].transcript;
+    }
+    const heard = (final_ || interim).trim();
+    if (heard) {
+      liveTranscript.textContent = heard;
+      if (final_) checkMatch(final_);
+    }
+  };
+}
+
+function startListening() {
+  if (!recognition) return;
+  if (state.speaking) return;
+  clearTimeout(recogRestartTimer);
+  try {
+    recognition.lang = TTS_LANG[state.lang] || 'fr-FR';
+    recognition.start();
+  } catch(e) { /* already started */ }
+}
+
+function stopListening() {
+  clearTimeout(recogRestartTimer);
+  if (recognition) try { recognition.stop(); } catch(e) {}
+  state.listening = false;
+  micRing.classList.remove('listening');
+}
+
+/* =========================================================
+   MATCH LOGIC
+   ========================================================= */
+function normalize(s) {
+  return s.toLowerCase()
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[¿¡،؟]/g, '')
+    .replace(/[^a-z0-9\u0600-\u06ff\s]/g, '')
+    .replace(/\s+/g, ' ').trim();
+}
+
+function similarity(a, b) {
+  const na = normalize(a), nb = normalize(b);
+  if (na === nb) return 1;
+  // word overlap
+  const wa = new Set(na.split(' ')), wb = nb.split(' ');
+  const match = wb.filter(w => wa.has(w)).length;
+  const score = match / Math.max(wa.size, wb.length);
+  return score;
+}
+
+function checkMatch(heard) {
+  if (matchedThisPhrase) return;
+  const phrases = DIALOGUES[state.lang];
+  const target  = phrases[state.phrase].t;
+  const score   = similarity(heard, target);
+
+  if (score >= 0.45) {
+    matchedThisPhrase = true;
+    stopListening();
+    liveTranscript.textContent = '✓ ' + heard;
+    liveTranscript.className   = 'ok';
+    micRing.classList.add('success');
+    micRing.classList.remove('listening');
+    mainCard.classList.add('flash-ok');
+    setTimeout(() => mainCard.classList.remove('flash-ok'), 500);
+    setTimeout(() => advancePhrase(), 900);
+  } else if (score >= 0.2) {
+    liveTranscript.textContent = '≈ ' + heard;
+    liveTranscript.className = 'warn';
+  }
+}
+
+/* =========================================================
+   NAVIGATION
+   ========================================================= */
+function advancePhrase() {
+  const phrases = DIALOGUES[state.lang];
+  state.phrase = (state.phrase + 1) % phrases.length;
+  saveState();
+  renderPhrase();
+  if (state.autoRunning) {
+    if (state.mode === 'loop') runLoop();
+    else runSouffleur();
+  }
+}
+
+function renderPhrase(animate = true) {
+  const phrases = DIALOGUES[state.lang];
+  const p = phrases[state.phrase];
+  if (animate) {
+    [phraseTarget, phrasePhonetic, phraseTranslation].forEach(el => {
+      el.classList.remove('fade-in');
+      void el.offsetWidth;
+      el.classList.add('fade-in');
+    });
+  }
+  phraseTarget.textContent     = p.t;
+  phrasePhonetic.textContent   = '[ ' + p.ph + ' ]';
+  phraseTranslation.textContent= p.tr;
+  phraseCounter.textContent    = `phrase ${state.phrase + 1} / ${phrases.length}`;
+  updateDots();
+  matchedThisPhrase = false;
+  liveTranscript.textContent = '…';
+  liveTranscript.className = '';
+  micRing.classList.remove('success', 'listening', 'speaking');
+}
+
+function updateDots() {
+  const phrases = DIALOGUES[state.lang];
+  progressDots.innerHTML = '';
+  for (let i = 0; i < phrases.length; i++) {
+    const d = document.createElement('div');
+    d.className = 'dot' + (i < state.phrase ? ' done' : i === state.phrase ? ' current' : '');
+    progressDots.appendChild(d);
+  }
+}
+
+/* =========================================================
+   LOOP MODE
+   ========================================================= */
+function runLoop() {
+  if (!state.autoRunning) return;
+  const p = DIALOGUES[state.lang][state.phrase];
+  statusMsg.textContent = '▶ Écoute, puis répète…';
+  speak(p.t, state.lang, () => {
+    if (!state.autoRunning || state.mode !== 'loop') return;
+    statusMsg.textContent = '🎤 À vous !';
+    startListening();
+  });
+}
+
+/* =========================================================
+   SOUFFLEUR MODE
+   ========================================================= */
+let souffleurTimer = null;
+
+function runSouffleur() {
+  if (!state.autoRunning) return;
+  const p = DIALOGUES[state.lang][state.phrase];
+  statusMsg.textContent = '⚡ Mode Souffleur — préparez-vous…';
+
+  // Show overlay with countdown
+  souffleurText.textContent = p.t;
+  souffleurOverlay.classList.add('active');
+  let count = 3;
+  souffleurCountdown.textContent = count;
+
+  souffleurTimer = setInterval(() => {
+    count--;
+    if (count <= 0) {
+      clearInterval(souffleurTimer);
+      souffleurOverlay.classList.remove('active');
+      // TTS whisper
+      speak(p.t, state.lang, () => {
+        if (!state.autoRunning || state.mode !== 'souffleur') return;
+        statusMsg.textContent = '🎤 À vous maintenant !';
+        startListening();
+      });
+    } else {
+      souffleurCountdown.textContent = count;
+    }
+  }, 1000);
+}
+
+function stopSouffleur() {
+  clearInterval(souffleurTimer);
+  souffleurOverlay.classList.remove('active');
+}
+
+/* =========================================================
+   START / STOP
+   ========================================================= */
+function startAuto() {
+  state.autoRunning = true;
+  saveState();
+  initRecognition();
+  if (state.mode === 'loop') runLoop();
+  else runSouffleur();
+}
+
+function stopAuto() {
+  state.autoRunning = false;
+  stopListening();
+  stopSouffleur();
+  synth.cancel();
+  state.speaking = false;
+  statusMsg.textContent = 'Touchez l\'écran pour recommencer';
+}
+
+/* =========================================================
+   UI EVENTS
+   ========================================================= */
+// Tap main card = advance or start
+mainCard.addEventListener('click', () => {
+  if (!state.autoRunning) {
+    startAuto();
+  } else {
+    // Manual advance
+    stopListening();
+    synth.cancel();
+    stopSouffleur();
+    advancePhrase();
+    if (state.mode === 'loop') runLoop();
+    else runSouffleur();
+  }
+});
+
+// Mic ring tap = toggle listening
+micRing.addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (!state.autoRunning) { startAuto(); return; }
+  if (state.listening) { stopListening(); statusMsg.textContent = 'Micro coupé. Touchez pour reprendre.'; }
+  else startListening();
+});
+
+// Mode toggle
+modeToggle.addEventListener('click', () => {
+  stopAuto();
+  state.mode = state.mode === 'loop' ? 'souffleur' : 'loop';
+  modeToggle.textContent = state.mode === 'loop' ? '⟳ Boucle' : '💡 Souffleur';
+  saveState();
+  statusMsg.textContent = 'Mode : ' + (state.mode === 'loop' ? 'Boucle' : 'Souffleur') + ' — Touchez pour démarrer';
+});
+
+// Language buttons
+document.querySelectorAll('.lang-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    stopAuto();
+    state.lang   = btn.dataset.lang;
+    state.phrase = 0;
+    saveState();
+    document.querySelectorAll('.lang-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    renderPhrase();
+    statusMsg.textContent = 'Langue changée. Touchez pour démarrer.';
+  });
+});
+
+// Keyboard shortcut (desktop)
+document.addEventListener('keydown', (e) => {
+  if (e.code === 'Space' || e.code === 'Enter') {
+    e.preventDefault();
+    mainCard.click();
+  }
+  if (e.code === 'ArrowRight') advancePhrase();
+});
+
+// Visibility change — pause/resume
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    stopListening();
+    synth.cancel();
+  } else if (state.autoRunning) {
+    setTimeout(() => {
+      if (state.mode === 'loop') runLoop();
+      else runSouffleur();
+    }, 500);
+  }
+});
+
+/* =========================================================
+   INIT
+   ========================================================= */
+loadState();
+
+// Sync UI to loaded state
+document.querySelectorAll('.lang-btn').forEach(b => {
+  b.classList.toggle('active', b.dataset.lang === state.lang);
+});
+modeToggle.textContent = state.mode === 'loop' ? '⟳ Boucle' : '💡 Souffleur';
+
+renderPhrase(false);
+statusMsg.textContent = 'Touchez l\'écran pour démarrer';
+
+// Service Worker
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
